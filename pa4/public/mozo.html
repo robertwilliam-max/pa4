@@ -1,0 +1,63 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>Mozo - Pedidos</title></head>
+<body>
+  <h2>Interfaz Mozo</h2>
+  <div>
+    <label>Mesa: <input id="mesa" value="1"/></label>
+  </div>
+  <div>
+    <h4>Platos</h4>
+    <label><input type="checkbox" value="Hamburguesa"/> Hamburguesa</label><br>
+    <label><input type="checkbox" value="Ensalada César"/> Ensalada César</label><br>
+    <label><input type="checkbox" value="Refresco"/> Refresco</label><br>
+    <button id="crear">Enviar Pedido</button>
+  </div>
+
+  <h3>Mis pedidos</h3>
+  <ul id="misPedidos"></ul>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="/client.js"></script>
+  <script>
+    const user = JSON.parse(localStorage.getItem('user')||'null');
+    if (!user || user.role !== 'mozo') { alert('No autorizado'); window.location = '/'; }
+
+    const socket = io();
+    socket.emit('register', user);
+
+    document.getElementById('crear').addEventListener('click', ()=>{
+      const mesa = document.getElementById('mesa').value;
+      const items = Array.from(document.querySelectorAll('input[type=checkbox]:checked')).map(i=>i.value);
+      if (items.length === 0) return alert('Selecciona al menos un plato');
+      socket.emit('createOrder', { mesa, items, mozo: user.username });
+    });
+
+    socket.on('orderCreated', (order)=>{
+      addOrUpdateOrder(order);
+      alert('Pedido creado: #' + (order._id || order.id));
+    });
+
+    socket.on('ordersList', (orders)=>{
+      renderOrders(orders.filter(o=>o.mozo === user.username));
+    });
+
+    socket.on('orderUpdated', (order)=>{
+      addOrUpdateOrder(order);
+    });
+
+    function addOrUpdateOrder(order){
+      const ul = document.getElementById('misPedidos');
+      let id = order._id || order.id;
+      let li = document.querySelector(`[data-id='${id}']`);
+      if (!li){ li = document.createElement('li'); li.dataset.id = id; ul.appendChild(li); }
+      li.textContent = `#${id} - Mesa ${order.mesa} - ${order.items.join(', ')} - Estado: ${order.estado}`;
+    }
+
+    function renderOrders(list){
+      document.getElementById('misPedidos').innerHTML = '';
+      list.forEach(addOrUpdateOrder);
+    }
+  </script>
+</body>
+</html>

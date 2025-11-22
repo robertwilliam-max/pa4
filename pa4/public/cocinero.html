@@ -1,0 +1,45 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>Cocinero - Pedidos</title></head>
+<body>
+  <h2>Interfaz Cocinero</h2>
+  <div id="dashboard"></div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="/client.js"></script>
+  <script>
+    const user = JSON.parse(localStorage.getItem('user')||'null');
+    if (!user || user.role !== 'cocinero') { alert('No autorizado'); window.location = '/'; }
+
+    const socket = io();
+    socket.emit('register', user);
+
+    const dashboard = document.getElementById('dashboard');
+
+    socket.on('initialOrders', (orders)=> renderOrders(orders));
+    socket.on('newOrder', (order)=> addOrUpdate(order));
+    socket.on('orderUpdated', (order)=> addOrUpdate(order));
+
+    function renderOrders(orders){
+      dashboard.innerHTML = '';
+      orders.forEach(addOrUpdate);
+    }
+
+    function addOrUpdate(order){
+      const id = order._id || order.id;
+      let el = document.querySelector(`[data-id='${id}']`);
+      if (!el){
+        el = document.createElement('div');
+        el.dataset.id = id;
+        dashboard.appendChild(el);
+      }
+      el.innerHTML = `<strong>#${id}</strong> Mesa: ${order.mesa} <br> Platos: ${order.items.join(', ')} <br> Estado: ${order.estado} <br>
+        <button class='acept'>Aceptar / En Preparación</button>
+        <button class='listo'>Listo para Servir</button>
+      `;
+      el.querySelector('.acept').onclick = ()=> socket.emit('updateOrder',{ id: id, estado: 'En Preparación' });
+      el.querySelector('.listo').onclick = ()=> socket.emit('updateOrder',{ id: id, estado: 'Listo para Servir' });
+    }
+  </script>
+</body>
+</html>
